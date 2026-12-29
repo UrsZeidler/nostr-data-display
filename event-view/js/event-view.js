@@ -234,7 +234,7 @@ window.NA = window.NA || {};
     var re = /https?:\/\/[^\s<>"']+/gi;
     var m;
     var content = event.content || "";
-    while ((m = re.exec(content)) !== null) urls.add(m[1].replace(/[),.;!?]+$/, ""));
+    while ((m = re.exec(content)) !== null) urls.add(m[0].replace(/[),.;!?]+$/, ""));
     NA.getTagValues(event, "url").forEach(function (u) { if (/^https?:\/\//i.test(u)) urls.add(u); });
     NA.getTagValues(event, "r").forEach(function (u) { if (/^https?:\/\//i.test(u)) urls.add(u); });
     NA.parseImetaTags(event).forEach(function (im) {
