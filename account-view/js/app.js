@@ -213,22 +213,45 @@ window.NA = window.NA || {};
       "<h3>Zeitstrahl <span class=\"event-count\">(" + all.length + " Events, neueste zuerst)</span></h3>";
     container.appendChild(header);
 
-    var grid = document.createElement("div");
-    grid.className = "event-grid timeline-grid";
+    // Nach Tagen gruppieren (lokales Datum aus created_at)
+    var dayGroups = []; // [{ dateLabel, dateKey, events: [] }]
+    var dayMap = new Map();
     all.forEach(function (event) {
-      var wrapper = document.createElement("div");
-      var card = NA.renderEventByKind(event);
-      wrapper.innerHTML = card;
-      var el = wrapper.firstElementChild;
-      // Kind-Badge im Zeitstrahl ergänzen
-      if (el) {
-        var badge = '<span class="kind-badge">' + NA.getKindIcon(event.kind) + " " + NA.escapeHtml(String(event.kind)) + "</span>";
-        var headerEl = el.querySelector(".event-card-header");
-        if (headerEl && !headerEl.querySelector(".kind-badge")) headerEl.insertAdjacentHTML("beforeend", badge);
+      var d = new Date(event.created_at * 1000);
+      var dateKey = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+      if (!dayMap.has(dateKey)) {
+        var label = d.toLocaleDateString("de-DE", { weekday: "long", year: "numeric", month: "long", day: "numeric" });
+        var group = { dateKey: dateKey, dateLabel: label, events: [] };
+        dayMap.set(dateKey, group);
+        dayGroups.push(group);
       }
-      grid.appendChild(el);
+      dayMap.get(dateKey).events.push(event);
     });
-    container.appendChild(grid);
+
+    dayGroups.forEach(function (group) {
+      var dayHeader = document.createElement("div");
+      dayHeader.className = "timeline-day-header";
+      dayHeader.innerHTML =
+        '<span class="timeline-day-icon">📅</span>' +
+        "<h4>" + NA.escapeHtml(group.dateLabel) + ' <span class="event-count">(' + group.events.length + ")</span></h4>";
+      container.appendChild(dayHeader);
+
+      var grid = document.createElement("div");
+      grid.className = "event-grid timeline-grid";
+      group.events.forEach(function (event) {
+        var wrapper = document.createElement("div");
+        wrapper.innerHTML = NA.renderEventByKind(event);
+        var el = wrapper.firstElementChild;
+        // Kind-Badge im Zeitstrahl ergänzen
+        if (el) {
+          var badge = '<span class="kind-badge">' + NA.getKindIcon(event.kind) + " " + NA.escapeHtml(String(event.kind)) + "</span>";
+          var headerEl = el.querySelector(".event-card-header");
+          if (headerEl && !headerEl.querySelector(".kind-badge")) headerEl.insertAdjacentHTML("beforeend", badge);
+        }
+        grid.appendChild(el);
+      });
+      container.appendChild(grid);
+    });
   }
 
   NA.hasData = function () {

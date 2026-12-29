@@ -576,6 +576,30 @@ body {
   text-decoration: underline;
 }
 
+/* ---------- Timeline (nach Tagen gruppiert) ---------- */
+
+.timeline-day-header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 0.4rem 0.6rem;
+  background: var(--accent-light);
+  border-radius: 6px;
+}
+.timeline-day-header .timeline-day-icon {
+  font-size: 1rem;
+}
+.timeline-day-header h4 {
+  margin: 0;
+  font-size: 0.95rem;
+  color: var(--accent);
+  text-transform: capitalize;
+}
+.timeline-grid {
+  margin-top: 0.5rem;
+}
+
 /* ---------- Repost (verschachteltes Event, NIP-18) ---------- */
 
 .repost-nested {
