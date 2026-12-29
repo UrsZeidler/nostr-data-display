@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nostr Account Overview</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Nostr Account Overview</h1>
+
+    <div class="controls">
+      <div class="file-input-container">
+        <label for="jsonFileInput" class="file-label">JSON-Datei laden</label>
+        <input type="file" id="jsonFileInput" accept=".json" />
+      </div>
+
+      <label class="switch-label">
+        <input type="checkbox" id="dataSwitch" checked />
+        <span class="slider"></span>
+        Eigene Daten anzeigen
+      </label>
+    </div>
+
+    <div id="accountIdDisplay" class="account-id" hidden>
+      Account: <code id="accountPublicKey"></code>
+    </div>
+
+    <section id="profileCacheSummary" class="summary-box">
+      <h2>Profile Cache</h2>
+      <p>Gesammelte Pubkeys: <strong id="collectedKeysCount">0</strong></p>
+      <p>Profile geladen: <strong id="fetchedProfilesCount">0</strong></p>
+    </section>
+
+    <section id="eventKindOverview">
+      <h2>Event-Kind Übersicht</h2>
+      <div id="kindCountContainer" class="kind-grid"></div>
+    </section>
+  </header>
+
+  <main id="events-container">
+    <div class="placeholder" id="loadingPlaceholder">
+      Lade eine JSON-Datei, um Events anzuzeigen …
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/nostr-tools/lib/nostr.bundle.js"></script>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
