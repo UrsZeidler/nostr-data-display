@@ -2,99 +2,102 @@
 // IMAGES – NIP-92 imeta, Bild-Extraktion & Galerie-Rendering
 // ============================================================
 
-import { escapeHtml, getTags, getTagValues } from "./helpers.js";
+window.NA = window.NA || {};
 
-const IMAGE_EXT_REGEX = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?[^\s<>"']*)?$/i;
-const IMAGE_HOST_REGEX = /^https?:\/\/(?:[^/]*\.)?(?:nostr\.build|imgur\.com|i\.ibb\.co|media\.tenor\.com|pbs\.twimg\.com)\//i;
-const URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
+(function (NA) {
+  "use strict";
 
-export function isImageUrl(url) {
-  if (!url || typeof url !== "string") return false;
-  const cleaned = url.replace(/[),.;!?]+$/, "");
-  return IMAGE_EXT_REGEX.test(cleaned) || IMAGE_HOST_REGEX.test(cleaned);
-}
+  var IMAGE_EXT_REGEX = /\.(jpe?g|png|gif|webp|avif|bmp|svg)(\?[^\s<>"']*)?$/i;
+  var IMAGE_HOST_REGEX = /^https?:\/\/(?:[^/]*\.)?(?:nostr\.build|imgur\.com|i\.ibb\.co|media\.tenor\.com|pbs\.twimg\.com)\//i;
+  var URL_REGEX = /https?:\/\/[^\s<>"']+/gi;
 
-/**
- * Sammelt Bild-URLs aus einem Event:
- * - image / thumb Tags
- * - imeta Tags (NIP-92): ["imeta", "url <url>", "m <mime>", "blurhash <…>", "dim <WxH>", …]
- * - url / r Tags, falls Bild
- * - URLs im Content
- */
-export function extractImageUrls(event) {
-  const urls = new Set();
+  NA.isImageUrl = function (url) {
+    if (!url || typeof url !== "string") return false;
+    var cleaned = url.replace(/[),.;!?]+$/, "");
+    return IMAGE_EXT_REGEX.test(cleaned) || IMAGE_HOST_REGEX.test(cleaned);
+  };
 
-  getTagValues(event, "image").forEach((u) => u && urls.add(u));
-  getTagValues(event, "thumb").forEach((u) => u && urls.add(u));
+  /**
+   * Sammelt Bild-URLs aus einem Event (NIP-92 imeta, image/thumb/url/r Tags, Content).
+   */
+  NA.extractImageUrls = function (event) {
+    var urls = new Set();
 
-  // NIP-92 imeta
-  getTags(event, "imeta").forEach((tag) => {
-    for (const part of tag.slice(1)) {
-      if (typeof part === "string" && part.startsWith("url ")) {
-        const u = part.slice(4).trim();
-        if (u) urls.add(u);
+    NA.getTagValues(event, "image").forEach(function (u) { if (u) urls.add(u); });
+    NA.getTagValues(event, "thumb").forEach(function (u) { if (u) urls.add(u); });
+
+    // NIP-92 imeta
+    NA.getTags(event, "imeta").forEach(function (tag) {
+      for (var i = 1; i < tag.length; i++) {
+        var part = tag[i];
+        if (typeof part === "string" && part.indexOf("url ") === 0) {
+          var u = part.slice(4).trim();
+          if (u) urls.add(u);
+        }
       }
+    });
+
+    NA.getTagValues(event, "url").forEach(function (u) { if (NA.isImageUrl(u)) urls.add(u); });
+    NA.getTagValues(event, "r").forEach(function (u) { if (NA.isImageUrl(u)) urls.add(u); });
+
+    var content = event.content || "";
+    var matches = content.match(URL_REGEX) || [];
+    for (var j = 0; j < matches.length; j++) {
+      var cleaned = matches[j].replace(/[),.;!?]+$/, "");
+      if (NA.isImageUrl(cleaned)) urls.add(cleaned);
     }
-  });
 
-  getTagValues(event, "url").forEach((u) => { if (isImageUrl(u)) urls.add(u); });
-  getTagValues(event, "r").forEach((u) => { if (isImageUrl(u)) urls.add(u); });
+    return Array.from(urls);
+  };
 
-  const content = event.content || "";
-  const matches = content.match(URL_REGEX) || [];
-  for (const u of matches) {
-    const cleaned = u.replace(/[),.;!?]+$/, "");
-    if (isImageUrl(cleaned)) urls.add(cleaned);
-  }
+  NA.renderImageGallery = function (urls) {
+    if (!urls || urls.length === 0) return "";
+    var imgs = urls.map(function (url) {
+      return '' +
+        '<a href="' + NA.escapeHtml(url) + '" target="_blank" rel="noopener noreferrer" class="event-image-link">' +
+          '<img src="' + NA.escapeHtml(url) + '" alt="" loading="lazy" class="event-image" ' +
+               'onerror="this.closest(\'.event-image-link\').style.display=\'none\'">' +
+        "</a>";
+    }).join("");
+    return '<div class="event-image-gallery">' + imgs + "</div>";
+  };
 
-  return Array.from(urls);
-}
+  NA.stripImageUrlsFromText = function (text) {
+    if (!text) return text;
+    return text
+      .replace(URL_REGEX, function (u) {
+        var cleaned = u.replace(/[),.;!?]+$/, "");
+        return NA.isImageUrl(cleaned) ? "" : u;
+      })
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  };
 
-/** Rendert eine Bild-Galerie als HTML. */
-export function renderImageGallery(urls) {
-  if (!urls || urls.length === 0) return "";
-  const imgs = urls
-    .map(
-      (url) => `
-      <a href="${escapeHtml(url)}" target="_blank" rel="noopener noreferrer" class="event-image-link">
-        <img src="${escapeHtml(url)}" alt="" loading="lazy" class="event-image"
-             onerror="this.closest('.event-image-link').style.display='none'">
-      </a>`
-    )
-    .join("");
-  return `<div class="event-image-gallery">${imgs}</div>`;
-}
+  /**
+   * Extrahiert Video-URLs (url/r Tags + imeta mit video/* MIME).
+   */
+  NA.extractVideoUrls = function (event) {
+    var urls = new Set();
+    NA.getTagValues(event, "url").forEach(function (u) { if (u) urls.add(u); });
+    NA.getTagValues(event, "r").forEach(function (u) { if (u) urls.add(u); });
 
-/** Entfernt Bild-URLs aus dem Text (damit sie nicht doppelt erscheinen). */
-export function stripImageUrlsFromText(text) {
-  if (!text) return text;
-  return text
-    .replace(URL_REGEX, (u) => {
-      const cleaned = u.replace(/[),.;!?]+$/, "");
-      return isImageUrl(cleaned) ? "" : u;
-    })
-    .replace(/\s{2,}/g, " ")
-    .trim();
-}
+    NA.getTags(event, "imeta").forEach(function (tag) {
+      var url = null, mime = null;
+      for (var i = 1; i < tag.length; i++) {
+        var part = tag[i];
+        if (typeof part !== "string") continue;
+        if (part.indexOf("url ") === 0) url = part.slice(4).trim();
+        if (part.indexOf("m ") === 0) mime = part.slice(2).trim();
+      }
+      if (url && mime && mime.indexOf("video/") === 0) urls.add(url);
+    });
 
-/**
- * Extrahiert Video-URLs (NIP-71/kind 21/22 oder url-Tag mit video-MIME).
- */
-export function extractVideoUrls(event) {
-  const urls = new Set();
-  getTagValues(event, "url").forEach((u) => u && urls.add(u));
-  getTagValues(event, "r").forEach((u) => u && urls.add(u));
+    var videoExt = /\.(mp4|webm|mov|m3u8)(\?[^\s<>"']*)?$/i;
+    var mimes = NA.getTagValues(event, "m");
+    var hasVideoMime = mimes.some(function (m) { return m.indexOf("video/") === 0; });
+    return Array.from(urls).filter(function (u) {
+      return videoExt.test(u.replace(/[),.;!?]+$/, "")) || hasVideoMime;
+    });
+  };
 
-  // imeta mit video/* MIME
-  getTags(event, "imeta").forEach((tag) => {
-    let url = null, mime = null;
-    for (const part of tag.slice(1)) {
-      if (typeof part !== "string") continue;
-      if (part.startsWith("url ")) url = part.slice(4).trim();
-      if (part.startsWith("m ")) mime = part.slice(2).trim();
-    }
-    if (url && mime && mime.startsWith("video/")) urls.add(url);
-  });
-
-  return Array.from(urls).filter((u) => /\.(mp4|webm|mov|m3u8)(\?[^\s<>"']*)?$/i.test(u.replace(/[),.;!?]+$/, "")) || getTagValues(event, "m").some((m) => m.startsWith("video/")));
-}
+})(window.NA);

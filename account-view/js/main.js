@@ -2,27 +2,27 @@
 // MAIN – Entry Point & Event Wiring
 // ============================================================
 
-import { loadJsonData, renderKindOverview, renderEvents, hasData } from "./app.js";
+(function () {
+  "use strict";
 
-document.addEventListener("DOMContentLoaded", () => {
-  const fileInput = document.getElementById("jsonFileInput");
-  const dataSwitch = document.getElementById("dataSwitch");
+  document.addEventListener("DOMContentLoaded", function () {
+    var fileInput = document.getElementById("jsonFileInput");
+    var dataSwitch = document.getElementById("dataSwitch");
 
-  fileInput.addEventListener("change", async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      await loadJsonData(file);
-    } catch (err) {
-      console.error("Fehler beim Laden:", err);
-      alert("Ungültige JSON-Datei. Bitte erneut versuchen.");
-    }
+    fileInput.addEventListener("change", function (e) {
+      var file = e.target.files[0];
+      if (!file) return;
+      window.NA.loadJsonData(file).catch(function (err) {
+        console.error("Fehler beim Laden:", err);
+        alert("Ungültige JSON-Datei. Bitte erneut versuchen.");
+      });
+    });
+
+    dataSwitch.addEventListener("change", function () {
+      if (window.NA.hasData()) {
+        window.NA.renderKindOverview();
+        window.NA.renderEvents();
+      }
+    });
   });
-
-  dataSwitch.addEventListener("change", () => {
-    if (hasData()) {
-      renderKindOverview();
-      renderEvents();
-    }
-  });
-});
+})();

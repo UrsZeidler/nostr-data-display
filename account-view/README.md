@@ -4,9 +4,11 @@ Eine kleine Single-Page-App zur Anzeige von Nostr-Events aus einer JSON-Dump-Dat
 
 ## Nutzung
 
-1. `index.html` in einem statischen Server oder direkt im Browser öffnen
+1. `index.html` direkt im Browser öffnen — funktioniert auch von der Festplatte (`file://`), ohne Server
 2. Eine JSON-Datei laden, die `accountId`, `userDataByKind` und `notUserDataByKind` enthält
 3. Events werden nach Kind gruppiert und mit kind-spezifischen Renderern angezeigt
+
+> Hinweis: Die App nutzt klassische `<script>`-Tags (kein `type="module"`), damit sie ohne CORS-Probleme von `file://` geladen werden kann.
 
 ## JSON-Format
 
@@ -45,17 +47,19 @@ Eine kleine Single-Page-App zur Anzeige von Nostr-Events aus einer JSON-Dump-Dat
 
 ```
 account-view/
-├── index.html          # Einstiegspunkt
+├── index.html          # Einstiegspunkt (lädt alle Scripts per <script src>)
 ├── css/
 │   └── style.css       # Alle Styles
 ├── js/
-│   ├── main.js         # Event-Wiring, Entry Point
-│   ├── app.js          # Render-Pipeline (Overview + Events)
-│   ├── renderers.js    # Kind-spezifische Renderer
-│   ├── helpers.js      # Tag-Helper, NIP-10 Marker, Dedup
-│   ├── nostr-links.js  # NIP-21/27 nostr:-Link Parsing
-│   ├── profiles.js     # Profil-Cache & Relay-Abfrage
-│   ├── images.js       # NIP-92 imeta, Bild-Extraktion, Galerie
-│   └── kinds.js        # Kind-Name/Icon Map
+│   ├── helpers.js      # window.NA: Tag-Helper, NIP-10 Marker, Dedup
+│   ├── kinds.js        # window.NA: Kind-Name/Icon Map
+│   ├── nostr-links.js  # window.NA: NIP-21/27 nostr:-Link Parsing
+│   ├── profiles.js     # window.NA: Profil-Cache & Relay-Abfrage
+│   ├── images.js       # window.NA: NIP-92 imeta, Bild-Extraktion, Galerie
+│   ├── renderers.js    # window.NA: Kind-spezifische Renderer
+│   ├── app.js          # window.NA: Render-Pipeline (Overview + Events)
+│   └── main.js         # Entry Point, Event-Wiring
 └── README.md
 ```
+
+Alle JS-Dateien hängen sich an das globale Namespace-Objekt `window.NA` — dadurch funktionieren sie auch ohne Server von `file://`.
