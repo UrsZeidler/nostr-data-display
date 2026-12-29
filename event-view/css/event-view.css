@@ -62,46 +62,53 @@
   border-color: #15803d !important;
 }
 
-/* ---------- Validierung ---------- */
+/* ---------- Details-Blöcke ---------- */
 
-.validation-details summary,
 .tag-groups-details summary,
 .tags-details summary,
-.raw-event-details summary {
+.raw-event-details summary,
+.url-checks-details summary {
   cursor: pointer;
   font-weight: 600;
   font-size: 0.85rem;
   color: var(--text);
 }
 
-.check-list {
-  margin-top: 4px;
+/* ---------- URL-Check ---------- */
+
+.url-checks-list {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 4px;
+  margin-top: 4px;
 }
-.check-row {
-  font-size: 0.8rem;
+.url-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.url-check-badge {
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.url-pending { color: var(--text-muted); }
+.url-ok { color: #15803d; }
+.url-notfound { color: #b91c1c; }
+.url-unverified { color: #92400e; }
+.url-error { color: #b45309; }
+.url-check-link {
   font-family: monospace;
+  font-size: 0.75rem;
+  color: var(--accent);
+  word-break: break-all;
 }
-.check-ok { color: #15803d; }
-.check-fail { color: #b91c1c; }
-.check-pending { color: var(--text-muted); }
 
-.badge-ok {
-  background: #dcfce7;
-  color: #15803d;
-  border-radius: 8px;
-  padding: 1px 8px;
-  font-size: 0.72rem;
-}
-.badge-warn {
-  background: #fef3c7;
-  color: #92400e;
-  border-radius: 8px;
-  padding: 1px 8px;
-  font-size: 0.72rem;
-}
 .badge {
   border-radius: 8px;
   padding: 1px 8px;

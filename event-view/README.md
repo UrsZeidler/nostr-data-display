@@ -15,9 +15,10 @@ Event oder ein Array von Events.
   `../account-view/js/`): Profile, Notizen, Reposts (mit eingebettetem Original),
   Reaktionen, Bilder/Videos, Zaps, Listen, Langform-Artikel, Ressourcen
   (NIP-92 `imeta` mit Fallbacks), nostr:-Links (NIP-21/27)
-- **Validierung (NIP-01)**: prüft pro Event, ob `id`/`pubkey`/`sig` korrektes
-  Hex sind, `kind`/`created_at` valide, `tags` ein Array aus Arrays — plus
-  asynchron `id == sha256(serialisiertes Event)` via WebCrypto
+- **URL-Check**: prüft pro Event alle referenzierten URLs (content-Links,
+  `url`/`r`-Tags, imeta `url`/`thumb`/`image`/`fallback`) per HTTP HEAD
+  (mit GET-Range- und no-cors-Fallback) und zeigt ✅ erreichbar /
+  ❌ nicht gefunden / ⚠️ Status verborgen pro URL — mit Kopier-Button
 - **Kopier-Buttons** (robust über Copy-Store, kein Inline-Text):
   - `id`, `pubkey`, `kind`, `created_at`, `sig`, `nevent` (NIP-19)
   - `d`-Tag und `a`-Koordinate (bei addressable Events)

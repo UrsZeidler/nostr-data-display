@@ -1,5 +1,6 @@
 // ============================================================
-// EVENT-VIEW – Einzelne Nostr-Events prüfen, anzeigen, Daten extrahieren
+// EVENT-VIEW – Einzelne Nostr-Events anzeigen, Ressourcen prüfen,
+// Daten extrahieren (Tag-Listen, IDs, nevent …)
 // Nutzt window.NA aus ../account-view/js/* (helpers, kinds, images, renderers)
 // ============================================================
 
@@ -155,6 +156,7 @@ window.NA = window.NA || {};
   function renderAll() {
     renderOverview();
     renderEvents();
+    runUrlChecks();
   }
 
   function renderOverview() {
@@ -204,7 +206,7 @@ window.NA = window.NA || {};
   }
 
   // ============================================================
-  // EVENT-KARTE: NA-Renderer + Prüf-/Extraktions-Blöcke
+  // EVENT-KARTE: NA-Renderer + Inspektor-Blöcke
   // ============================================================
 
   function renderEventCard(event) {
@@ -213,8 +215,8 @@ window.NA = window.NA || {};
     return '<div class="ev-wrap">' +
       body +
       '<div class="ev-inspector">' +
-        renderValidationBlock(event) +
         renderIdentifierBlock(event) +
+        renderUrlChecks(event) +
         renderTagGroups(event) +
         renderTagsBlock(event) +
         renderMetaBlock(event) +
@@ -223,52 +225,91 @@ window.NA = window.NA || {};
   }
 
   // ============================================================
-  // VALIDIERUNG (NIP-01) – „ist der Event gut / postbar?"
+  // URL-CHECK – Erreichbarkeit aller im Event referenzierten URLs
+  // (content-Links, url/r Tags, imeta url/thumb/image/fallback)
   // ============================================================
 
-  function isHex(s, len) {
-    return typeof s === "string" && s.length === len && /^[0-9a-f]+$/.test(s);
+  function extractAllUrls(event) {
+    var urls = new Set();
+    var re = /https?:\/\/[^\s<>"']+/gi;
+    var m;
+    var content = event.content || "";
+    while ((m = re.exec(content)) !== null) urls.add(m[1].replace(/[),.;!?]+$/, ""));
+    NA.getTagValues(event, "url").forEach(function (u) { if (/^https?:\/\//i.test(u)) urls.add(u); });
+    NA.getTagValues(event, "r").forEach(function (u) { if (/^https?:\/\//i.test(u)) urls.add(u); });
+    NA.parseImetaTags(event).forEach(function (im) {
+      ["url", "thumb", "image"].forEach(function (k) { if (im[k] && /^https?:\/\//i.test(im[k])) urls.add(im[k]); });
+      (im.fallback || []).forEach(function (f) { if (/^https?:\/\//i.test(f)) urls.add(f); });
+    });
+    return Array.from(urls);
   }
 
-  function renderValidationBlock(event) {
-    var checks = [
-      ["id ist 64-stellig lowercase hex", isHex(event.id, 64)],
-      ["pubkey ist 64-stellig lowercase hex", isHex(event.pubkey, 64)],
-      ["sig ist 128-stellig lowercase hex", isHex(event.sig, 128)],
-      ["kind ist nicht-negative Ganzzahl", Number.isInteger(event.kind) && event.kind >= 0],
-      ["created_at ist positive Ganzzahl", Number.isInteger(event.created_at) && event.created_at > 0],
-      ["content ist String", typeof event.content === "string"],
-      ["tags ist Array aus Arrays", Array.isArray(event.tags) && event.tags.every(function (t) { return Array.isArray(t); })],
-    ];
-    var rows = checks.map(function (c) {
-      return '<div class="check-row ' + (c[1] ? "check-ok" : "check-fail") + '">' +
-        (c[1] ? "✅" : "❌") + " " + NA.escapeHtml(c[0]) + "</div>";
+  function renderUrlChecks(event) {
+    var urls = extractAllUrls(event);
+    if (!urls.length) return "";
+    var rows = urls.map(function (u) {
+      return '<div class="url-check" data-url="' + NA.escapeHtml(u) + '">' +
+        '<span class="url-check-badge url-pending">⏳ prüfe…</span> ' +
+        '<a href="' + NA.escapeHtml(u) + '" target="_blank" rel="noopener noreferrer" class="url-check-link">' + NA.escapeHtml(u) + "</a> " +
+        NA.makeCopyButton(u, "📋") +
+        "</div>";
     }).join("");
-    var okCount = checks.filter(function (c) { return c[1]; }).length;
-    return '<details class="validation-details" open>' +
-      "<summary>🔍 Prüfung: " + okCount + "/" + checks.length + " OK " +
-      (okCount === checks.length ? '<span class="badge-ok">postbar</span>' : '<span class="badge-warn">mit Vorsicht</span>') + "</summary>" +
-      '<div class="check-list">' + rows + "</div>" +
-      '<div class="check-row check-pending" id="sigcheck-' + NA.escapeHtml(event.id.slice(0, 12)) + '">⏳ Signatur/ID-Verifikation läuft…</div>' +
-      "</details>";
+    return '<details class="url-checks-details" open><summary>🌐 URL-Check (' + urls.length + ")</summary>" +
+      '<div class="url-checks-list">' + rows + "</div></details>";
   }
 
-  // ID = sha256(serialized event) nach NIP-01 asynchron prüfen
-  NA.verifyEventIntegrity = async function (event) {
-    var el = document.getElementById("sigcheck-" + event.id.slice(0, 12));
-    if (!el || !window.crypto || !crypto.subtle) return;
+  async function checkUrlExists(url) {
+    if (!url) return { status: "error", message: "keine URL" };
     try {
-      var serialized = JSON.stringify([0, event.pubkey, event.created_at, event.kind, event.tags, event.content]);
-      var buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(serialized));
-      var hex = Array.from(new Uint8Array(buf)).map(function (b) { return b.toString(16).padStart(2, "0"); }).join("");
-      var ok = hex === event.id;
-      el.className = "check-row " + (ok ? "check-ok" : "check-fail");
-      el.textContent = (ok ? "✅" : "❌") + " id = sha256(serialisiertes Event) " + (ok ? "(stimmt)" : "(stimmt NICHT)");
+      var r = await fetch(url, { method: "HEAD", mode: "cors", cache: "no-store", redirect: "follow" });
+      if (r.ok) return { status: "ok", code: r.status };
+      if (r.status === 404 || r.status === 410) return { status: "notfound", code: r.status };
+      if (r.status === 405) {
+        try {
+          var g = await fetch(url, { method: "GET", mode: "cors", cache: "no-store", redirect: "follow", headers: { "Range": "bytes=0-0" } });
+          if (g.ok) return { status: "ok", code: g.status };
+          if (g.status === 404 || g.status === 410) return { status: "notfound", code: g.status };
+          return { status: "error", code: g.status };
+        } catch (e) { return { status: "error", code: r.status }; }
+      }
+      return { status: "error", code: r.status };
+    } catch (e) { /* CORS oder Netzwerkfehler -> no-cors Fallback */ }
+    try {
+      await fetch(url, { method: "HEAD", mode: "no-cors", cache: "no-store" });
+      return { status: "unverified" };
     } catch (e) {
-      el.className = "check-row check-pending";
-      el.textContent = "⚠️ ID-Verifikation nicht möglich (" + e.message + ")";
+      return { status: "error", message: e.message };
     }
-  };
+  }
+
+  function updateUrlCheckBadge(container, result) {
+    var badge = container.querySelector(".url-check-badge");
+    if (!badge) return;
+    badge.classList.remove("url-pending", "url-ok", "url-notfound", "url-error", "url-unverified");
+    switch (result.status) {
+      case "ok": badge.textContent = "✅ erreichbar" + (result.code ? " (HTTP " + result.code + ")" : ""); badge.classList.add("url-ok"); break;
+      case "notfound": badge.textContent = "❌ nicht gefunden (HTTP " + result.code + ")"; badge.classList.add("url-notfound"); break;
+      case "unverified": badge.textContent = "⚠️ erreichbar (Status via CORS verborgen)"; badge.classList.add("url-unverified"); break;
+      default: badge.textContent = "⚠️ Prüfung fehlgeschlagen" + (result.message ? ": " + result.message : ""); badge.classList.add("url-error");
+    }
+  }
+
+  async function runUrlChecks() {
+    var containers = Array.from(document.querySelectorAll(".url-check"));
+    if (!containers.length) return;
+    var concurrency = 5;
+    var index = 0;
+    async function worker() {
+      while (index < containers.length) {
+        var el = containers[index++];
+        var url = el.getAttribute("data-url");
+        if (!url) continue;
+        var result = await checkUrlExists(url);
+        updateUrlCheckBadge(el, result);
+      }
+    }
+    await Promise.all(Array.from({ length: concurrency }, worker));
+  }
 
   // ============================================================
   // IDENTIFIER-BLOCK (replaceable / addressable, d-Tag, a-Koordinate)
@@ -397,10 +438,7 @@ window.NA = window.NA || {};
   document.addEventListener("DOMContentLoaded", function () {
     var input = document.getElementById("jsonFileInput");
     input.addEventListener("change", function (e) {
-      NA.handleFiles(e.target.files).then(function () {
-        // ID-Integrität für alle geladenen Events prüfen
-        allEvents.forEach(NA.verifyEventIntegrity);
-      });
+      NA.handleFiles(e.target.files);
       input.value = "";
     });
   });
