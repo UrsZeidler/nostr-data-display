@@ -92,8 +92,22 @@ window.NA = window.NA || {};
   NA.renderKindOverview = function () {
     var container = document.getElementById("kindCountContainer");
     container.innerHTML = "";
-    var source = getEventsForDisplay();
+    var mode = document.getElementById("viewMode").value;
 
+    // Überschrift der Übersicht an die Ansicht anpassen
+    var heading = document.querySelector("#eventKindOverview h2");
+    if (heading) heading.textContent = mode === "time" ? "Tages-Übersicht" : "Event-Kind Übersicht";
+
+    if (mode === "time") {
+      renderDayOverview(container);
+    } else {
+      renderKindStatOverview(container);
+    }
+  };
+
+  // Übersicht nach Kind (klickbar zu #kind-section-<kind>)
+  function renderKindStatOverview(container) {
+    var source = getEventsForDisplay();
     var stats = {};
     Object.keys(source).forEach(function (kind) {
       var events = source[kind];
@@ -114,7 +128,41 @@ window.NA = window.NA || {};
         '<span class="kind-name">' + NA.escapeHtml(NA.getKindName(kind)) + "</span>";
       container.appendChild(div);
     });
-  };
+  }
+
+  // Übersicht nach Tag (klickbar zu #timeline-day-<dateKey>)
+  function renderDayOverview(container) {
+    var source = getEventsForDisplay();
+    var dayMap = new Map();
+    Object.keys(source).forEach(function (kind) {
+      var events = source[kind];
+      if (!Array.isArray(events)) return;
+      var filtered = NA.needsDedup(Number(kind)) ? NA.dedupeEvents(events) : events;
+      filtered.forEach(function (ev) {
+        var d = new Date(ev.created_at * 1000);
+        var key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        if (!dayMap.has(key)) {
+          dayMap.set(key, { date: d, count: 0 });
+        }
+        dayMap.get(key).count++;
+      });
+    });
+
+    var sorted = Array.from(dayMap.entries()).sort(function (a, b) { return b[0].localeCompare(a[0]); });
+    sorted.forEach(function (entry) {
+      var key = entry[0];
+      var info = entry[1];
+      var div = document.createElement("a");
+      div.href = "#timeline-day-" + key;
+      div.className = "kind-stat-card day-stat-card";
+      div.innerHTML =
+        '<span class="kind-icon">📅</span>' +
+        '<span class="kind-count">' + info.count + "</span>" +
+        '<span class="kind-label">' + NA.escapeHtml(key) + "</span>" +
+        '<span class="kind-name">' + NA.escapeHtml(info.date.toLocaleDateString("de-DE", { weekday: "short", day: "2-digit", month: "short" })) + "</span>";
+      container.appendChild(div);
+    });
+  }
 
   // ============================================================
   // EVENT RENDERING
@@ -231,6 +279,7 @@ window.NA = window.NA || {};
     dayGroups.forEach(function (group) {
       var dayHeader = document.createElement("div");
       dayHeader.className = "timeline-day-header";
+      dayHeader.id = "timeline-day-" + group.dateKey;
       dayHeader.innerHTML =
         '<span class="timeline-day-icon">📅</span>' +
         "<h4>" + NA.escapeHtml(group.dateLabel) + ' <span class="event-count">(' + group.events.length + ")</span></h4>";

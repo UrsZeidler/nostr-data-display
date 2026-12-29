@@ -28,6 +28,7 @@
 
     viewMode.addEventListener("change", function () {
       if (window.NA.hasData()) {
+        window.NA.renderKindOverview();
         window.NA.renderEvents();
       }
     });
