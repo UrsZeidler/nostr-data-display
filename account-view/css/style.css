@@ -560,6 +560,29 @@ body {
   text-decoration: underline;
 }
 
+/* ---------- Repost (verschachteltes Event, NIP-18) ---------- */
+
+.repost-nested {
+  margin-top: 0.5rem;
+  border-left: 3px solid var(--accent);
+  padding-left: 0.6rem;
+  opacity: 0.95;
+}
+.repost-nested .event-card {
+  background: #faf9ff;
+  box-shadow: none;
+  border-style: dashed;
+}
+
+.repost-missing {
+  margin-top: 0.4rem;
+  padding: 0.4rem 0.6rem;
+  background: #fef3c7;
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: #92400e;
+}
+
 /* ---------- Resources (NIP-92 imeta / NIP-94) ---------- */
 
 .resources-section {

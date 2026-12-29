@@ -48,6 +48,48 @@ window.NA = window.NA || {};
     return gallery + resources;
   }
 
+  /**
+   * Repost-Renderer (NIP-18, kind 6 & 16): löst das referenzierte Event über
+   * den letzten e-Tag auf und rendert es verschachtelt in der Karte.
+   */
+  function renderRepost(event, cssClass) {
+    var author = NA.getAuthorInfo(event.pubkey);
+    var eTags = NA.getTags(event, "e");
+    var pTags = NA.getTags(event, "p");
+    // NIP-18: letzter e-Tag = repostetes Event, letzter p-Tag = dessen Autor
+    var targetId = eTags.length ? eTags[eTags.length - 1][1] : null;
+    var targetPubkey = pTags.length ? pTags[pTags.length - 1][1] : null;
+    var targetKind = NA.getTagValue(event, "k");
+    var url = NA.getTagValue(event, "r") || NA.getTagValue(event, "url");
+
+    // Versuche, das repostete Event in den geladenen Daten zu finden
+    var reposted = targetId && NA.findEventById ? NA.findEventById(targetId) : null;
+
+    var headerInfo =
+      (targetId ? "<div>Event: <code>" + NA.shortHex(targetId) + "</code></div>" : "") +
+      (targetKind ? "<div>Kind: " + NA.escapeHtml(String(targetKind)) + " (" + NA.escapeHtml(NA.getKindName(targetKind)) + ")</div>" : "") +
+      (targetPubkey ? "<div>Autor: <code>" + NA.shortHex(targetPubkey) + "</code></div>" : "") +
+      (url ? '<div>URL: <a href="' + NA.escapeHtml(url) + '" target="_blank" rel="noopener">' + NA.escapeHtml(url) + "</a></div>" : "") +
+      (event.content ? '<div class="muted">„' + NA.escapeHtml(event.content) + '“</div>' : "");
+
+    // Verschachteltes Event rendern, falls gefunden
+    var nested = "";
+    if (reposted) {
+      var inner = NA.renderEventByKind(reposted);
+      nested = '<div class="repost-nested">' + inner + "</div>";
+    } else if (targetId) {
+      nested = '<div class="repost-missing muted">⚠️ Repostetes Event nicht in den geladenen Daten gefunden (<code>' + NA.shortHex(targetId) + "</code>)</div>";
+    }
+
+    return '' +
+      '<div class="event-card ' + cssClass + '">' +
+        NA.renderAuthorHeader(author, '<span class="kind-badge">🔁 Repost</span>') +
+        '<div class="card-content">' + headerInfo + "</div>" +
+        nested +
+        renderEventMeta(event) +
+      "</div>";
+  }
+
   function renderThreadContext(event) {
     var t = NA.getThreadMarkers(event);
     var parts = [];
@@ -212,25 +254,9 @@ window.NA = window.NA || {};
         "</div>";
     },
 
-    // Kind 6: Repost (NIP-18, legacy)
+    // Kind 6: Repost (NIP-18, legacy) – rendert das repostete Event inline
     6: function (event) {
-      var author = NA.getAuthorInfo(event.pubkey);
-      var eTags = NA.getTags(event, "e");
-      var pTags = NA.getTags(event, "p");
-      var targetId = eTags.length ? eTags[eTags.length - 1][1] : null;
-      var targetPubkey = pTags.length ? pTags[pTags.length - 1][1] : null;
-      var targetKind = NA.getTagValue(event, "k");
-      return '' +
-        '<div class="event-card kind-6">' +
-          NA.renderAuthorHeader(author) +
-          '<div class="card-content">🔁 <strong>Repost</strong>' +
-            (targetId ? "<div>Event: <code>" + NA.shortHex(targetId) + "</code></div>" : "") +
-            (targetKind ? "<div>Kind: " + NA.escapeHtml(String(targetKind)) + " (" + NA.escapeHtml(NA.getKindName(targetKind)) + ")</div>" : "") +
-            (targetPubkey ? "<div>Autor: <code>" + NA.shortHex(targetPubkey) + "</code></div>" : "") +
-            (event.content ? '<div class="muted">„' + NA.escapeHtml(event.content) + '“</div>' : "") +
-          "</div>" +
-          renderEventMeta(event) +
-        "</div>";
+      return renderRepost(event, "kind-6");
     },
 
     // Kind 7: Reaction (NIP-25 + NIP-30)
@@ -260,21 +286,9 @@ window.NA = window.NA || {};
         "</div>";
     },
 
-    // Kind 16: Generic Repost (NIP-18)
+    // Kind 16: Generic Repost (NIP-18) – rendert das repostete Event inline, falls gefunden
     16: function (event) {
-      var author = NA.getAuthorInfo(event.pubkey);
-      var kTag = NA.getTagValue(event, "k");
-      var url = NA.getTagValue(event, "r") || NA.getTagValue(event, "url");
-      return '' +
-        '<div class="event-card kind-16">' +
-          NA.renderAuthorHeader(author) +
-          '<div class="card-content">🔁 <strong>Repost</strong>' +
-            (kTag ? "<div>Kind: " + NA.escapeHtml(kTag) + " (" + NA.escapeHtml(NA.getKindName(kTag)) + ")</div>" : "") +
-            (url ? '<div>URL: <a href="' + NA.escapeHtml(url) + '" target="_blank" rel="noopener">' + NA.escapeHtml(url) + "</a></div>" : "") +
-            (event.content ? '<div class="muted">„' + NA.escapeHtml(event.content) + '“</div>' : "") +
-          "</div>" +
-          renderEventMeta(event) +
-        "</div>";
+      return renderRepost(event, "kind-16");
     },
 
     // Kind 20: Picture (NIP-68)

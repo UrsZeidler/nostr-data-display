@@ -8,6 +8,30 @@ window.NA = window.NA || {};
   "use strict";
 
   var jsonData = null;
+  var eventIndex = new Map(); // id → event, für verschachtelte Repost-Auflösung
+
+  // ============================================================
+  // EVENT LOOKUP (für Repost-Referenzen)
+  // ============================================================
+
+  function buildEventIndex() {
+    eventIndex.clear();
+    if (!jsonData) return;
+    [jsonData.userDataByKind, jsonData.notUserDataByKind].forEach(function (byKind) {
+      if (!byKind) return;
+      Object.values(byKind).forEach(function (events) {
+        if (!Array.isArray(events)) return;
+        events.forEach(function (ev) {
+          if (ev && ev.id && !eventIndex.has(ev.id)) eventIndex.set(ev.id, ev);
+        });
+      });
+    });
+  }
+
+  /** Sucht ein Event anhand seiner ID in den geladenen Daten. */
+  NA.findEventById = function (id) {
+    return eventIndex.get(id) || null;
+  };
 
   // ============================================================
   // JSON LOADING
@@ -16,6 +40,7 @@ window.NA = window.NA || {};
   NA.loadJsonData = async function (file) {
     var text = await file.text();
     jsonData = JSON.parse(text);
+    buildEventIndex();
 
     // Account-ID anzeigen
     updateAccountIdDisplay(jsonData.accountId);
