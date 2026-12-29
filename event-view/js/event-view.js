@@ -402,7 +402,11 @@ window.NA = window.NA || {};
       ? Array.from(sourceFiles).map(function (f) { return '<span class="file-chip" title="' + NA.escapeHtml(f) + '">📄 ' + NA.escapeHtml(f) + "</span>"; }).join(" ")
       : '<em class="muted">unbekannte Quelle</em>';
 
-    function metaRow(label, code, copyText, extra) {
+    function metaRow(label, code, extra) {
+      return '<div class="meta-row"><span class="meta-label">' + NA.escapeHtml(label) + ":</span> " +
+        '<code class="meta-code">' + NA.escapeHtml(code) + "</code>" + (extra || "") + "</div>";
+    }
+    function metaRowCopy(label, code, copyText, extra) {
       return '<div class="meta-row"><span class="meta-label">' + NA.escapeHtml(label) + ":</span> " +
         '<code class="meta-code">' + NA.escapeHtml(code) + "</code> " +
         NA.makeCopyButton(copyText) + (extra || "") + "</div>";
@@ -410,13 +414,13 @@ window.NA = window.NA || {};
 
     return '<div class="event-meta-block">' +
       '<div class="meta-row"><span class="meta-label">Datei:</span> ' + fileLine + "</div>" +
-      metaRow("id", event.id, event.id) +
-      metaRow("pubkey", event.pubkey, event.pubkey) +
-      metaRow("kind", String(event.kind), String(event.kind), " " + NA.escapeHtml(NA.getKindName(event.kind))) +
-      metaRow("created_at", String(event.created_at), String(event.created_at), " <small>(" + NA.escapeHtml(NA.formatTimestamp(event.created_at)) + ")</small>") +
+      metaRowCopy("id", event.id, event.id) +
+      metaRowCopy("pubkey", event.pubkey, event.pubkey) +
+      metaRow("kind", String(event.kind), " " + NA.escapeHtml(NA.getKindName(event.kind))) +
+      metaRow("created_at", String(event.created_at), " <small>(" + NA.escapeHtml(NA.formatTimestamp(event.created_at)) + ")</small>") +
       '<div class="meta-row"><span class="meta-label">tags:</span> ' + (event.tags || []).length + ' | <span class="meta-label">content:</span> ' + (event.content || "").length + " Zeichen</div>" +
-      (event.sig ? metaRow("sig", event.sig, event.sig) : "") +
-      (nevent ? metaRow("nevent", nevent, "nostr:" + nevent) : "") +
+      (event.sig ? metaRow("sig", event.sig) : "") +
+      (nevent ? metaRowCopy("nevent", nevent, "nostr:" + nevent) : "") +
       "</div>";
   }
 
