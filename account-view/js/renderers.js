@@ -64,19 +64,27 @@ window.NA = window.NA || {};
     var targetKind = NA.getTagValue(event, "k");
     var url = NA.getTagValue(event, "r") || NA.getTagValue(event, "url");
 
-    // Versuche, das repostete Event in den geladenen Daten zu finden —
-    // erst per e-Tag (Event-ID), dann per a-Tag (kind:pubkey:d Koordinate)
+    // Versuche, das repostete Event aufzulösen. NIP-18 kind 6: das Original-Event
+    // steckt als stringifiziertes JSON im content-Feld. Danach e-Tag/a-Tag im Index.
     var reposted = null;
-    if (targetId && NA.findEventById) reposted = NA.findEventById(targetId);
+    try {
+      var parsed = JSON.parse(event.content || "");
+      if (parsed && parsed.id && parsed.kind !== undefined && parsed.pubkey) {
+        reposted = parsed; // vollständiges Event im content
+      }
+    } catch (e) { /* content ist kein JSON-Event */ }
+    if (!reposted && targetId && NA.findEventById) reposted = NA.findEventById(targetId);
     if (!reposted && targetAddr && NA.findEventByAddress) reposted = NA.findEventByAddress(targetAddr);
 
+    // content nur als Text anzeigen, wenn es nicht das eingebettete JSON-Event ist
+    var showContent = event.content && !reposted;
     var headerInfo =
       (targetId ? "<div>Event: <code>" + NA.shortHex(targetId) + "</code></div>" : "") +
       (targetAddr ? "<div>Adresse: <code>" + NA.escapeHtml(targetAddr) + "</code></div>" : "") +
       (targetKind ? "<div>Kind: " + NA.escapeHtml(String(targetKind)) + " (" + NA.escapeHtml(NA.getKindName(targetKind)) + ")</div>" : "") +
       (targetPubkey ? "<div>Autor: <code>" + NA.shortHex(targetPubkey) + "</code></div>" : "") +
       (url ? '<div>URL: <a href="' + NA.escapeHtml(url) + '" target="_blank" rel="noopener">' + NA.escapeHtml(url) + "</a></div>" : "") +
-      (event.content ? '<div class="muted">„' + NA.escapeHtml(event.content) + '“</div>' : "");
+      (showContent ? '<div class="muted">„' + NA.escapeHtml(event.content) + '“</div>' : "");
 
     // Verschachteltes Event rendern, falls gefunden
     var nested = "";
