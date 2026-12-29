@@ -8,6 +8,7 @@
   document.addEventListener("DOMContentLoaded", function () {
     var fileInput = document.getElementById("jsonFileInput");
     var dataSwitch = document.getElementById("dataSwitch");
+    var viewMode = document.getElementById("viewMode");
 
     fileInput.addEventListener("change", function (e) {
       var file = e.target.files[0];
@@ -21,6 +22,12 @@
     dataSwitch.addEventListener("change", function () {
       if (window.NA.hasData()) {
         window.NA.renderKindOverview();
+        window.NA.renderEvents();
+      }
+    });
+
+    viewMode.addEventListener("change", function () {
+      if (window.NA.hasData()) {
         window.NA.renderEvents();
       }
     });

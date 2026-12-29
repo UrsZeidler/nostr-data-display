@@ -127,6 +127,19 @@ window.NA = window.NA || {};
   }
 
   NA.renderEvents = function () {
+    var mode = document.getElementById("viewMode").value;
+    if (mode === "time") {
+      renderEventsTimeline();
+    } else {
+      renderEventsByKind();
+    }
+  };
+
+  // ============================================================
+  // ANSICHT: NACH KIND GRUPPIERT
+  // ============================================================
+
+  function renderEventsByKind() {
     var container = document.getElementById("events-container");
     container.innerHTML = "";
     var dataByKind = getEventsForDisplay();
@@ -164,7 +177,59 @@ window.NA = window.NA || {};
       });
       container.appendChild(grid);
     });
-  };
+  }
+
+  // ============================================================
+  // ANSICHT: ZEITSTRAHL (alle Events chronologisch, neueste zuerst)
+  // ============================================================
+
+  function renderEventsTimeline() {
+    var container = document.getElementById("events-container");
+    container.innerHTML = "";
+    var dataByKind = getEventsForDisplay();
+
+    // Alle Events flach sammeln und deduplizieren
+    var all = [];
+    Object.keys(dataByKind).forEach(function (kind) {
+      var raw = dataByKind[kind];
+      if (!Array.isArray(raw)) return;
+      var kindNum = Number(kind);
+      var deduped = NA.needsDedup(kindNum) ? NA.dedupeEvents(raw) : raw;
+      deduped.forEach(function (ev) { all.push(ev); });
+    });
+
+    if (all.length === 0) {
+      container.innerHTML = '<div class="placeholder">Keine Events im gewählten Abschnitt.</div>';
+      return;
+    }
+
+    // Neueste zuerst
+    all.sort(function (a, b) { return b.created_at - a.created_at; });
+
+    var header = document.createElement("div");
+    header.className = "kind-section-header";
+    header.innerHTML =
+      '<span class="kind-icon">🕐</span>' +
+      "<h3>Zeitstrahl <span class=\"event-count\">(" + all.length + " Events, neueste zuerst)</span></h3>";
+    container.appendChild(header);
+
+    var grid = document.createElement("div");
+    grid.className = "event-grid timeline-grid";
+    all.forEach(function (event) {
+      var wrapper = document.createElement("div");
+      var card = NA.renderEventByKind(event);
+      wrapper.innerHTML = card;
+      var el = wrapper.firstElementChild;
+      // Kind-Badge im Zeitstrahl ergänzen
+      if (el) {
+        var badge = '<span class="kind-badge">' + NA.getKindIcon(event.kind) + " " + NA.escapeHtml(String(event.kind)) + "</span>";
+        var headerEl = el.querySelector(".event-card-header");
+        if (headerEl && !headerEl.querySelector(".kind-badge")) headerEl.insertAdjacentHTML("beforeend", badge);
+      }
+      grid.appendChild(el);
+    });
+    container.appendChild(grid);
+  }
 
   NA.hasData = function () {
     return jsonData !== null;

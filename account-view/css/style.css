@@ -104,6 +104,22 @@ body {
   transform: translateX(20px);
 }
 
+.view-mode-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.view-mode-label select {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--card-bg);
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
 /* Account ID */
 .account-id {
   font-size: 0.85rem;
