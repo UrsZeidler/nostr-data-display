@@ -37,6 +37,17 @@ window.NA = window.NA || {};
     return '<div class="card-content text-wrap">' + html.replace(/\n/g, "<br>") + "</div>";
   }
 
+  /**
+   * Gemeinsame Medien-Sektion: Bild-Galerie (mit imeta-Fallbacks) + Ressourcen-Liste.
+   */
+  function renderMediaSection(event) {
+    var images = NA.extractImageUrls(event);
+    var imetaMap = NA.buildImetaMap(event);
+    var gallery = images.length ? NA.renderImageGallery(images, imetaMap) : "";
+    var resources = NA.renderResources(event);
+    return gallery + resources;
+  }
+
   function renderThreadContext(event) {
     var t = NA.getThreadMarkers(event);
     var parts = [];
@@ -91,17 +102,22 @@ window.NA = window.NA || {};
     var thumb = NA.getTagValue(event, "thumb") || NA.getTagValue(event, "image");
     var title = NA.getTagValue(event, "title") || "Video";
     var duration = NA.getTagValue(event, "duration");
+    var imetaMap = NA.buildImetaMap(event);
     var videos = videoUrls.map(function (u) {
-      return '<video controls preload="metadata" class="event-video"><source src="' + NA.escapeHtml(u) + '"></video>';
+      var im = imetaMap[u];
+      var fallbacks = im && im.fallback && im.fallback.length ? im.fallback : [];
+      return '<video controls preload="metadata" class="event-video"><source src="' + NA.escapeHtml(u) + '" onerror="NA._videoFallback(this, ' + JSON.stringify(fallbacks) + ')"></video>';
     }).join("");
+    var thumbFallbacks = thumb && imetaMap[thumb] ? (imetaMap[thumb].fallback || []) : [];
     return '' +
       '<div class="event-card kind-video">' +
         NA.renderAuthorHeader(author) +
         '<h4 class="card-title">' + NA.escapeHtml(title) + "</h4>" +
         videos +
-        (!videoUrls.length && thumb ? '<img src="' + NA.escapeHtml(thumb) + '" class="article-cover" alt="" onerror="this.style.display=\'none\'">' : "") +
+        (!videoUrls.length && thumb ? '<img src="' + NA.escapeHtml(thumb) + '" class="article-cover" alt="" onerror="NA._imgFallback(this, ' + JSON.stringify(thumbFallbacks) + ')">' : "") +
         (duration ? '<div class="muted">⏱ ' + NA.escapeHtml(duration) + "s</div>" : "") +
         renderContent(event) +
+        NA.renderResources(event) +
         renderEventMeta(event) +
       "</div>";
   }
@@ -112,7 +128,7 @@ window.NA = window.NA || {};
 
   var renderers = {
 
-    // Kind 0: Profile Metadata (NIP-01/NIP-05)
+    // Kind 0: Profile Metadata (NIP-01/NIP-05, NIP-92 imeta für picture/banner)
     0: function (event) {
       var author = NA.getAuthorInfo(event.pubkey);
       var meta = {};
@@ -125,13 +141,17 @@ window.NA = window.NA || {};
         meta.lud16 && "<div><strong>⚡ Lightning:</strong> " + NA.escapeHtml(meta.lud16) + "</div>",
         meta.website && '<div><strong>Web:</strong> <a href="' + NA.escapeHtml(meta.website) + '" target="_blank" rel="noopener">' + NA.escapeHtml(meta.website) + "</a></div>"
       ].filter(Boolean).join("");
-      var banner = meta.banner ? '<img src="' + NA.escapeHtml(meta.banner) + '" class="profile-banner" alt="" onerror="this.style.display=\'none\'">' : "";
+      var imetaMap = NA.buildImetaMap(event);
+      var bannerFallbacks = meta.banner && imetaMap[meta.banner] ? (imetaMap[meta.banner].fallback || []) : [];
+      var picFallbacks = meta.picture && imetaMap[meta.picture] ? (imetaMap[meta.picture].fallback || []) : [];
+      var banner = meta.banner ? '<img src="' + NA.escapeHtml(meta.banner) + '" class="profile-banner" alt="" onerror="NA._imgFallback(this, ' + JSON.stringify(bannerFallbacks) + ')">' : "";
       return '' +
         '<div class="event-card kind-0">' +
           banner +
           NA.renderAuthorHeader(author) +
-          (meta.picture ? NA.renderImageGallery([meta.picture]) : "") +
+          (meta.picture ? NA.renderImageGallery([meta.picture], imetaMap) : "") +
           '<div class="profile-fields">' + (rows || '<em class="muted">Keine Metadaten</em>') + "</div>" +
+          NA.renderResources(event) +
           renderEventMeta(event) +
         "</div>";
     },
@@ -139,13 +159,12 @@ window.NA = window.NA || {};
     // Kind 1: Short Text Note (NIP-10)
     1: function (event) {
       var author = NA.getAuthorInfo(event.pubkey);
-      var images = NA.extractImageUrls(event);
       return '' +
         '<div class="event-card kind-1">' +
           NA.renderAuthorHeader(author) +
           renderThreadContext(event) +
           renderContent(event) +
-          NA.renderImageGallery(images) +
+          renderMediaSection(event) +
           renderTagChips(event, "t", "#") +
           renderTagChips(event, "p", "@", 5) +
           renderEventMeta(event) +
@@ -261,13 +280,12 @@ window.NA = window.NA || {};
     // Kind 20: Picture (NIP-68)
     20: function (event) {
       var author = NA.getAuthorInfo(event.pubkey);
-      var images = NA.extractImageUrls(event);
       var title = NA.getTagValue(event, "title");
       return '' +
         '<div class="event-card kind-20">' +
           NA.renderAuthorHeader(author) +
           (title ? '<h4 class="card-title">' + NA.escapeHtml(title) + "</h4>" : "") +
-          NA.renderImageGallery(images) +
+          renderMediaSection(event) +
           renderContent(event) +
           renderTagChips(event, "t", "#") +
           renderEventMeta(event) +
@@ -312,7 +330,6 @@ window.NA = window.NA || {};
 
     42: function (event) {
       var author = NA.getAuthorInfo(event.pubkey);
-      var images = NA.extractImageUrls(event);
       var rootTag = NA.getTags(event, "e").filter(function (t) { return t[3] === "root"; })[0];
       return '' +
         '<div class="event-card kind-42">' +
@@ -320,7 +337,7 @@ window.NA = window.NA || {};
           (rootTag ? '<div class="reply-context">📢 Channel: <code>' + NA.shortHex(rootTag[1]) + "</code></div>" : "") +
           renderThreadContext(event) +
           renderContent(event) +
-          NA.renderImageGallery(images) +
+          renderMediaSection(event) +
           renderEventMeta(event) +
         "</div>";
     },
@@ -351,7 +368,6 @@ window.NA = window.NA || {};
       var author = NA.getAuthorInfo(event.pubkey);
       var ck = NA.getCommentKinds(event);
       var t = NA.getThreadMarkers(event);
-      var images = NA.extractImageUrls(event);
       var kindInfo = ck.parentKind
         ? "Kommentar auf Kind " + NA.escapeHtml(ck.parentKind) + (ck.rootKind && ck.rootKind !== ck.parentKind ? " (Root: Kind " + NA.escapeHtml(ck.rootKind) + ")" : "")
         : "Kommentar";
@@ -360,7 +376,7 @@ window.NA = window.NA || {};
           NA.renderAuthorHeader(author) +
           '<div class="reply-context">💬 ' + kindInfo + (t.reply ? " &middot; <code>" + NA.shortHex(t.reply) + "</code>" : "") + "</div>" +
           renderContent(event) +
-          NA.renderImageGallery(images) +
+          renderMediaSection(event) +
           renderEventMeta(event) +
         "</div>";
     },
@@ -464,17 +480,19 @@ window.NA = window.NA || {};
       var topics = NA.getTagValues(event, "t");
       var pubDate = publishedAt ? NA.formatTimestamp(Number(publishedAt)) : NA.formatTimestamp(event.created_at);
       var allImages = NA.extractImageUrls(event).filter(function (u) { return u !== image; });
+      var imetaMap = NA.buildImetaMap(event);
       var body = renderMarkdown(event.content || "");
       var topicChips = topics.length ? '<div class="chip-row">' + topics.map(function (t) { return '<span class="chip">#' + NA.escapeHtml(t) + "</span>"; }).join(" ") + "</div>" : "";
       return '' +
         '<div class="event-card kind-30023 article-card">' +
           NA.renderAuthorHeader(author) +
-          (image ? '<img src="' + NA.escapeHtml(image) + '" class="article-cover" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : "") +
+          (image ? '<img src="' + NA.escapeHtml(image) + '" class="article-cover" alt="" loading="lazy" onerror="NA._imgFallback(this, ' + JSON.stringify((imetaMap[image] && imetaMap[image].fallback) || []) + ')">' : "") +
           '<h3 class="article-title">' + NA.escapeHtml(title) + "</h3>" +
           (dTag ? '<div class="muted article-d">📄 d: <code>' + NA.escapeHtml(dTag) + "</code></div>" : "") +
           (summary ? '<p class="article-summary">' + NA.escapeHtml(summary) + "</p>" : "") +
           '<div class="article-body">' + body + "</div>" +
-          NA.renderImageGallery(allImages) +
+          NA.renderImageGallery(allImages, imetaMap) +
+          NA.renderResources(event) +
           topicChips +
           '<div class="card-meta"><span>📅 Veröffentlicht: ' + pubDate + "</span></div>" +
           renderEventMeta(event) +
@@ -503,7 +521,6 @@ window.NA = window.NA || {};
   function renderFallback(event) {
     var kind = Number(event.kind);
     var author = NA.getAuthorInfo(event.pubkey);
-    var images = NA.extractImageUrls(event);
     var tagPreview = (event.tags || []).slice(0, 6).map(function (t) {
       var parts = t.map(function (x) {
         return (typeof x === "string" && x.length > 40) ? x.slice(0, 40) + "…" : String(x);
@@ -514,7 +531,7 @@ window.NA = window.NA || {};
       '<div class="event-card kind-fallback" data-kind="' + kind + '">' +
         NA.renderAuthorHeader(author, '<span class="kind-badge">Kind ' + kind + "</span>") +
         renderContent(event) +
-        NA.renderImageGallery(images) +
+        renderMediaSection(event) +
         (tagPreview ? '<div class="tag-preview">' + tagPreview + "</div>" : "") +
         renderEventMeta(event) +
       "</div>";

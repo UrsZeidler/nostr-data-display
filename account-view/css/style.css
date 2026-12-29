@@ -560,6 +560,82 @@ body {
   text-decoration: underline;
 }
 
+/* ---------- Resources (NIP-92 imeta / NIP-94) ---------- */
+
+.resources-section {
+  border-top: 1px solid var(--border);
+  padding-top: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.resources-title {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.resource-row {
+  background: #f8fafc;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 0.4rem 0.6rem;
+  font-size: 0.8rem;
+}
+
+.resource-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.resource-url {
+  color: var(--accent);
+  text-decoration: none;
+  font-family: monospace;
+  font-size: 0.78rem;
+  word-break: break-all;
+}
+.resource-url:hover {
+  text-decoration: underline;
+}
+
+.resource-mime {
+  background: var(--accent-light);
+  color: var(--accent);
+  padding: 1px 6px;
+  border-radius: 8px;
+  font-size: 0.7rem;
+  font-family: monospace;
+}
+
+.resource-meta {
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  word-break: break-word;
+}
+.resource-meta code {
+  font-family: monospace;
+  background: #eef2f7;
+  padding: 0 4px;
+  border-radius: 3px;
+  font-size: 0.72rem;
+}
+.resource-meta a {
+  color: var(--accent);
+  text-decoration: none;
+  font-family: monospace;
+  font-size: 0.72rem;
+}
+.resource-meta a:hover {
+  text-decoration: underline;
+}
+
 /* Responsive */
 @media (max-width: 640px) {
   .event-grid {
