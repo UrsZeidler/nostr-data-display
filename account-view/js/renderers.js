@@ -55,18 +55,24 @@ window.NA = window.NA || {};
   function renderRepost(event, cssClass) {
     var author = NA.getAuthorInfo(event.pubkey);
     var eTags = NA.getTags(event, "e");
+    var aTags = NA.getTags(event, "a");
     var pTags = NA.getTags(event, "p");
     // NIP-18: letzter e-Tag = repostetes Event, letzter p-Tag = dessen Autor
     var targetId = eTags.length ? eTags[eTags.length - 1][1] : null;
+    var targetAddr = aTags.length ? aTags[aTags.length - 1][1] : null;
     var targetPubkey = pTags.length ? pTags[pTags.length - 1][1] : null;
     var targetKind = NA.getTagValue(event, "k");
     var url = NA.getTagValue(event, "r") || NA.getTagValue(event, "url");
 
-    // Versuche, das repostete Event in den geladenen Daten zu finden
-    var reposted = targetId && NA.findEventById ? NA.findEventById(targetId) : null;
+    // Versuche, das repostete Event in den geladenen Daten zu finden —
+    // erst per e-Tag (Event-ID), dann per a-Tag (kind:pubkey:d Koordinate)
+    var reposted = null;
+    if (targetId && NA.findEventById) reposted = NA.findEventById(targetId);
+    if (!reposted && targetAddr && NA.findEventByAddress) reposted = NA.findEventByAddress(targetAddr);
 
     var headerInfo =
       (targetId ? "<div>Event: <code>" + NA.shortHex(targetId) + "</code></div>" : "") +
+      (targetAddr ? "<div>Adresse: <code>" + NA.escapeHtml(targetAddr) + "</code></div>" : "") +
       (targetKind ? "<div>Kind: " + NA.escapeHtml(String(targetKind)) + " (" + NA.escapeHtml(NA.getKindName(targetKind)) + ")</div>" : "") +
       (targetPubkey ? "<div>Autor: <code>" + NA.shortHex(targetPubkey) + "</code></div>" : "") +
       (url ? '<div>URL: <a href="' + NA.escapeHtml(url) + '" target="_blank" rel="noopener">' + NA.escapeHtml(url) + "</a></div>" : "") +
@@ -77,8 +83,8 @@ window.NA = window.NA || {};
     if (reposted) {
       var inner = NA.renderEventByKind(reposted);
       nested = '<div class="repost-nested">' + inner + "</div>";
-    } else if (targetId) {
-      nested = '<div class="repost-missing muted">⚠️ Repostetes Event nicht in den geladenen Daten gefunden (<code>' + NA.shortHex(targetId) + "</code>)</div>";
+    } else if (targetId || targetAddr) {
+      nested = '<div class="repost-missing muted">⚠️ Repostetes Event nicht in den geladenen Daten gefunden (<code>' + NA.escapeHtml(targetId || targetAddr) + "</code>)</div>";
     }
 
     return '' +

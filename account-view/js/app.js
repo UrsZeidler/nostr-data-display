@@ -17,20 +17,39 @@ window.NA = window.NA || {};
   function buildEventIndex() {
     eventIndex.clear();
     if (!jsonData) return;
-    [jsonData.userDataByKind, jsonData.notUserDataByKind].forEach(function (byKind) {
-      if (!byKind) return;
-      Object.values(byKind).forEach(function (events) {
-        if (!Array.isArray(events)) return;
-        events.forEach(function (ev) {
-          if (ev && ev.id && !eventIndex.has(ev.id)) eventIndex.set(ev.id, ev);
-        });
-      });
-    });
+    // Rekursov durch das gesamte JSON laufen und jedes Objekt mit id / a-Koordinate indexieren
+    (function walk(obj) {
+      if (!obj || typeof obj !== "object") return;
+      if (Array.isArray(obj)) {
+        obj.forEach(walk);
+        return;
+      }
+      if (obj.id && typeof obj.id === "string" && obj.id.length === 64 && !eventIndex.has(obj.id)) {
+        eventIndex.set(obj.id, obj);
+      }
+      // a-Koordinate indexieren: "kind:pubkey:d-tag" → event (für addressable Reposts)
+      if (obj.kind !== undefined && obj.pubkey && typeof obj.pubkey === "string") {
+        var dTag = null;
+        if (Array.isArray(obj.tags)) {
+          for (var i = 0; i < obj.tags.length; i++) {
+            if (obj.tags[i][0] === "d") { dTag = obj.tags[i][1]; break; }
+          }
+        }
+        var aKey = obj.kind + ":" + obj.pubkey + ":" + (dTag || "");
+        if (!eventIndex.has(aKey)) eventIndex.set(aKey, obj);
+      }
+      Object.keys(obj).forEach(function (k) { walk(obj[k]); });
+    })(jsonData);
   }
 
   /** Sucht ein Event anhand seiner ID in den geladenen Daten. */
   NA.findEventById = function (id) {
     return eventIndex.get(id) || null;
+  };
+
+  /** Sucht ein Event anhand seiner a-Koordinate (kind:pubkey:d-tag). */
+  NA.findEventByAddress = function (aCoord) {
+    return eventIndex.get(aCoord) || null;
   };
 
   // ============================================================
