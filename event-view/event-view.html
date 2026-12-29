@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nostr Event View</title>
+  <link rel="stylesheet" href="../account-view/css/style.css" />
+  <link rel="stylesheet" href="css/event-view.css" />
+</head>
+<body>
+  <header class="app-header">
+    <h1>Nostr Event View</h1>
+
+    <div class="controls">
+      <div class="file-input-container">
+        <label for="jsonFileInput" class="file-label">📂 Event-JSON laden (Mehrfachauswahl möglich)</label>
+        <input type="file" id="jsonFileInput" accept=".json,application/json" multiple />
+        <p class="hint">Jede Datei enthält ein einzelnes Nostr-Event oder ein Array von Events.</p>
+      </div>
+    </div>
+
+    <section id="profileCacheSummary" class="summary-box">
+      <h2>Status</h2>
+      <p>Geladene Events: <strong id="eventsCount">0</strong></p>
+      <p>Autoren (Pubkeys): <strong id="collectedKeysCount">0</strong></p>
+      <p>Ungültige Dateien: <strong id="invalidCount">0</strong></p>
+    </section>
+
+    <section id="eventKindOverview">
+      <h2>Event-Kind Übersicht</h2>
+      <div id="kindCountContainer" class="kind-grid"></div>
+    </section>
+  </header>
+
+  <main id="events-container">
+    <div class="placeholder" id="loadingPlaceholder">
+      Noch keine Dateien geladen — oben JSON-Dateien auswählen.
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/nostr-tools/lib/nostr.bundle.js"></script>
+  <script src="../account-view/js/helpers.js"></script>
+  <script src="../account-view/js/kinds.js"></script>
+  <script src="../account-view/js/nostr-links.js"></script>
+  <script src="../account-view/js/profiles.js"></script>
+  <script src="../account-view/js/images.js"></script>
+  <script src="../account-view/js/renderers.js"></script>
+  <script src="js/event-view.js"></script>
+</body>
+</html>

@@ -1,0 +1,230 @@
+/* ============================================================
+   Event-View – Ergänzungen zu ../account-view/css/style.css
+   ============================================================ */
+
+.hint {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 6px 0 0;
+}
+
+.file-label {
+  display: inline-block;
+  padding: 8px 14px;
+  background: var(--accent);
+  color: #fff;
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+}
+.file-label:hover { background: #5b21b6; }
+.file-input-container input[type="file"] {
+  display: block;
+  margin-top: 8px;
+}
+
+/* ---------- Wrapper: Karte + Inspektor ---------- */
+
+.ev-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ev-inspector {
+  background: #faf9ff;
+  border: 1px dashed var(--accent);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+}
+
+/* ---------- Copy-Buttons ---------- */
+
+.copy-btn {
+  background: var(--accent-light);
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 5px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s;
+}
+.copy-btn:hover { background: #ddd6fe; }
+.copy-ok {
+  background: #dcfce7 !important;
+  color: #15803d !important;
+  border-color: #15803d !important;
+}
+
+/* ---------- Validierung ---------- */
+
+.validation-details summary,
+.tag-groups-details summary,
+.tags-details summary,
+.raw-event-details summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.85rem;
+  color: var(--text);
+}
+
+.check-list {
+  margin-top: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.check-row {
+  font-size: 0.8rem;
+  font-family: monospace;
+}
+.check-ok { color: #15803d; }
+.check-fail { color: #b91c1c; }
+.check-pending { color: var(--text-muted); }
+
+.badge-ok {
+  background: #dcfce7;
+  color: #15803d;
+  border-radius: 8px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+}
+.badge-warn {
+  background: #fef3c7;
+  color: #92400e;
+  border-radius: 8px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+}
+.badge {
+  border-radius: 8px;
+  padding: 1px 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+.badge-addressable { background: #dbeafe; color: #1d4ed8; }
+.badge-replaceable { background: #ede9fe; color: var(--accent); }
+
+/* ---------- Identifier / Meta ---------- */
+
+.identifier-block,
+.event-meta-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.meta-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 0.8rem;
+}
+.meta-label {
+  color: var(--text-muted);
+  font-weight: 600;
+  min-width: 90px;
+}
+.meta-code {
+  font-family: monospace;
+  font-size: 0.75rem;
+  word-break: break-all;
+  background: #f3f4f6;
+  padding: 1px 5px;
+  border-radius: 4px;
+}
+
+.file-chip {
+  background: #eef2f7;
+  border-radius: 10px;
+  padding: 1px 8px;
+  font-size: 0.75rem;
+}
+
+/* ---------- Tag-Gruppen ---------- */
+
+.tag-groups-toolbar,
+.tags-toolbar {
+  margin: 4px 0;
+}
+
+.tag-groups-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+.tag-group-row {
+  background: #fff;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+.tag-group-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tag-group-name {
+  font-family: monospace;
+  font-weight: 700;
+  color: var(--accent);
+  font-size: 0.8rem;
+}
+.tag-group-count {
+  background: var(--accent-light);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 0 7px;
+  font-size: 0.7rem;
+}
+.tag-group-values {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  word-break: break-all;
+  margin-top: 2px;
+  font-family: monospace;
+}
+
+/* ---------- Roh-Tags & Roh-JSON ---------- */
+
+.tags-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 4px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+.tag-row {
+  font-size: 0.75rem;
+  font-family: monospace;
+  display: flex;
+  gap: 6px;
+}
+.tag-index {
+  color: var(--text-muted);
+  min-width: 28px;
+}
+.tag-row code {
+  word-break: break-all;
+}
+
+.raw-event-details pre {
+  background: #1e293b;
+  color: #e2e8f0;
+  padding: 0.6rem 0.8rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  font-size: 0.75rem;
+  max-height: 400px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+}
