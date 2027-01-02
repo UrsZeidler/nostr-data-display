@@ -22,14 +22,14 @@
     dataSwitch.addEventListener("change", function () {
       if (window.NA.hasData()) {
         window.NA.renderKindOverview();
-        window.NA.renderEvents();
+        window.NA.renderEvents().catch(function (err) { console.error("Render-Fehler:", err); });
       }
     });
 
     viewMode.addEventListener("change", function () {
       if (window.NA.hasData()) {
         window.NA.renderKindOverview();
-        window.NA.renderEvents();
+        window.NA.renderEvents().catch(function (err) { console.error("Render-Fehler:", err); });
       }
     });
   });

@@ -57,22 +57,41 @@ window.NA = window.NA || {};
   // ============================================================
 
   NA.loadJsonData = async function (file) {
+    console.time("parse-json");
     var text = await file.text();
     jsonData = JSON.parse(text);
+    console.timeEnd("parse-json");
+    console.log("JSON geladen:", (text.length / 1048576).toFixed(1) + " MB");
+
+    console.time("build-index");
     buildEventIndex();
+    console.timeEnd("build-index");
 
     // Account-ID anzeigen
     updateAccountIdDisplay(jsonData.accountId);
 
-    // Pubkeys sammeln & Profile laden
+    // Pubkeys sammeln
     var pks = NA.collectMentionedPublicKeys(jsonData);
     document.getElementById("collectedKeysCount").textContent = pks.length;
-    var count = await NA.fetchProfiles(pks);
-    document.getElementById("fetchedProfilesCount").textContent = count || NA.getProfileCount();
+    console.log("Pubkeys gesammelt:", pks.length);
 
-    // Render
+    // Erst rendern — Profile werden danach im Hintergrund geladen
     NA.renderKindOverview();
-    NA.renderEvents();
+    await NA.renderEvents();
+
+    if (pks.length && NA.fetchProfiles) {
+      console.log("Profile laden…");
+      NA.fetchProfiles(pks, function (done, total) {
+        console.log("Profil-Batches: " + done + "/" + total);
+      }).then(function (count) {
+        document.getElementById("fetchedProfilesCount").textContent = count || NA.getProfileCount();
+        console.log("Profile geladen:", NA.getProfileCount(), "— re-render");
+        NA.renderKindOverview();
+        NA.renderEvents();
+      }).catch(function (err) {
+        console.warn("Profil-Abfrage fehlgeschlagen:", err);
+      });
+    }
   };
 
   function updateAccountIdDisplay(accountId) {
@@ -165,7 +184,7 @@ window.NA = window.NA || {};
   }
 
   // ============================================================
-  // EVENT RENDERING
+  // EVENT RENDERING (async, in Chunks — damit große JSONs nicht den Tab einfrieren)
   // ============================================================
 
   function getEventsForDisplay() {
@@ -174,20 +193,53 @@ window.NA = window.NA || {};
     return isUserData ? (jsonData.userDataByKind || {}) : (jsonData.notUserDataByKind || {});
   }
 
-  NA.renderEvents = function () {
+  function setProgress(msg) {
+    var el = document.getElementById("renderProgress");
+    if (el) el.textContent = msg;
+    if (msg) console.log(msg);
+  }
+
+  function yieldChunk() {
+    return new Promise(function (resolve) { setTimeout(resolve, 0); });
+  }
+
+  var CHUNK_SIZE = 150;
+
+  async function renderCardsInto(grid, events, withKindBadge, done, total) {
+    for (var i = 0; i < events.length; i++) {
+      var event = events[i];
+      var wrapper = document.createElement("div");
+      wrapper.innerHTML = NA.renderEventByKind(event);
+      var el = wrapper.firstElementChild;
+      if (el && withKindBadge) {
+        var badge = '<span class="kind-badge">' + NA.getKindIcon(event.kind) + " " + NA.escapeHtml(String(event.kind)) + "</span>";
+        var headerEl = el.querySelector(".event-card-header");
+        if (headerEl && !headerEl.querySelector(".kind-badge")) headerEl.insertAdjacentHTML("beforeend", badge);
+      }
+      grid.appendChild(el);
+      if ((i + 1) % CHUNK_SIZE === 0) {
+        setProgress("Rendere Events… " + (done + i + 1) + "/" + total);
+        await yieldChunk();
+      }
+    }
+    return done + events.length;
+  }
+
+  NA.renderEvents = async function () {
     var mode = document.getElementById("viewMode").value;
     if (mode === "time") {
-      renderEventsTimeline();
+      await renderEventsTimeline();
     } else {
-      renderEventsByKind();
+      await renderEventsByKind();
     }
+    setProgress("");
   };
 
   // ============================================================
   // ANSICHT: NACH KIND GRUPPIERT
   // ============================================================
 
-  function renderEventsByKind() {
+  async function renderEventsByKind() {
     var container = document.getElementById("events-container");
     container.innerHTML = "";
     var dataByKind = getEventsForDisplay();
@@ -198,10 +250,20 @@ window.NA = window.NA || {};
       return;
     }
 
+    var total = 0;
     sortedKinds.forEach(function (kind) {
-      var kindNum = Number(kind);
       var raw = dataByKind[kind];
       if (!Array.isArray(raw)) return;
+      total += NA.needsDedup(Number(kind)) ? NA.dedupeEvents(raw).length : raw.length;
+    });
+    setProgress("Rendere Events… 0/" + total);
+
+    var done = 0;
+    for (var k = 0; k < sortedKinds.length; k++) {
+      var kind = sortedKinds[k];
+      var kindNum = Number(kind);
+      var raw = dataByKind[kind];
+      if (!Array.isArray(raw)) continue;
 
       var deduped = NA.needsDedup(kindNum) ? NA.dedupeEvents(raw) : raw;
       var removed = raw.length - deduped.length;
@@ -218,20 +280,16 @@ window.NA = window.NA || {};
 
       var grid = document.createElement("div");
       grid.className = "event-grid";
-      sorted.forEach(function (event) {
-        var wrapper = document.createElement("div");
-        wrapper.innerHTML = NA.renderEventByKind(event);
-        grid.appendChild(wrapper.firstElementChild);
-      });
       container.appendChild(grid);
-    });
+      done = await renderCardsInto(grid, sorted, false, done, total);
+    }
   }
 
   // ============================================================
   // ANSICHT: ZEITSTRAHL (alle Events chronologisch, neueste zuerst)
   // ============================================================
 
-  function renderEventsTimeline() {
+  async function renderEventsTimeline() {
     var container = document.getElementById("events-container");
     container.innerHTML = "";
     var dataByKind = getEventsForDisplay();
@@ -276,7 +334,10 @@ window.NA = window.NA || {};
       dayMap.get(dateKey).events.push(event);
     });
 
-    dayGroups.forEach(function (group) {
+    setProgress("Rendere Events… 0/" + all.length);
+    var done = 0;
+    for (var g = 0; g < dayGroups.length; g++) {
+      var group = dayGroups[g];
       var dayHeader = document.createElement("div");
       dayHeader.className = "timeline-day-header";
       dayHeader.id = "timeline-day-" + group.dateKey;
@@ -287,20 +348,9 @@ window.NA = window.NA || {};
 
       var grid = document.createElement("div");
       grid.className = "event-grid timeline-grid";
-      group.events.forEach(function (event) {
-        var wrapper = document.createElement("div");
-        wrapper.innerHTML = NA.renderEventByKind(event);
-        var el = wrapper.firstElementChild;
-        // Kind-Badge im Zeitstrahl ergänzen
-        if (el) {
-          var badge = '<span class="kind-badge">' + NA.getKindIcon(event.kind) + " " + NA.escapeHtml(String(event.kind)) + "</span>";
-          var headerEl = el.querySelector(".event-card-header");
-          if (headerEl && !headerEl.querySelector(".kind-badge")) headerEl.insertAdjacentHTML("beforeend", badge);
-        }
-        grid.appendChild(el);
-      });
       container.appendChild(grid);
-    });
+      done = await renderCardsInto(grid, group.events, true, done, all.length);
+    }
   }
 
   NA.hasData = function () {
