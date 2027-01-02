@@ -28,24 +28,38 @@ window.NA = window.NA || {};
     return Array.from(pks);
   };
 
-  NA.fetchProfiles = async function (publicKeys) {
+  NA.fetchProfiles = async function (publicKeys, onProgress) {
     if (!publicKeys || publicKeys.length === 0) return 0;
-    try {
-      if (!window.NostrTools || !window.NostrTools.SimplePool) return 0;
-      var pool = new window.NostrTools.SimplePool();
-      var events = await pool.querySync(NA.relays, {
-        kinds: [0],
-        authors: publicKeys
-      });
-      for (var i = 0; i < events.length; i++) {
-        var ev = events[i];
-        if (!ev || !ev.pubkey) continue;
-        try {
-          profileCache.set(ev.pubkey, JSON.parse(ev.content));
-        } catch (e) { /* invalid JSON */ }
+    if (!window.NostrTools || !window.NostrTools.SimplePool) return 0;
+
+    var pool = new window.NostrTools.SimplePool();
+    var BATCH = 200;          // Autoren pro Relay-Abfrage (große Filter hängen sonst)
+    var TIMEOUT_MS = 15000;    // pro Batch hartes Timeout
+
+    var batches = [];
+    for (var i = 0; i < publicKeys.length; i += BATCH) {
+      batches.push(publicKeys.slice(i, i + BATCH));
+    }
+
+    for (var b = 0; b < batches.length; b++) {
+      try {
+        var events = await Promise.race([
+          pool.querySync(NA.relays, { kinds: [0], authors: batches[b] }),
+          new Promise(function (_, reject) {
+            setTimeout(function () { reject(new Error("Timeout")); }, TIMEOUT_MS);
+          })
+        ]);
+        for (var j = 0; j < events.length; j++) {
+          var ev = events[j];
+          if (!ev || !ev.pubkey) continue;
+          try {
+            profileCache.set(ev.pubkey, JSON.parse(ev.content));
+          } catch (e) { /* invalid JSON */ }
+        }
+      } catch (err) {
+        console.warn("Profil-Batch " + (b + 1) + "/" + batches.length + " fehlgeschlagen:", err.message || err);
       }
-    } catch (err) {
-      console.warn("Profil-Abfrage fehlgeschlagen:", err);
+      if (onProgress) onProgress(b + 1, batches.length);
     }
     return profileCache.size;
   };
